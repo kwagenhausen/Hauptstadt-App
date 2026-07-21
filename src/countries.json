@@ -1,0 +1,12 @@
+[
+    { "id": "DE", "name": "Deutschland", "capital": "Berlin", "continent": "Europa", "flag": "https://flagcdn.com/w320/de.png" },
+    { "id": "FR", "name": "Frankreich", "capital": "Paris", "continent": "Europa", "flag": "https://flagcdn.com/w320/fr.png" },
+    { "id": "JP", "name": "Japan", "capital": "Tokio", "continent": "Asien", "flag": "https://flagcdn.com/w320/jp.png" },
+    { "id": "BR", "name": "Brasilien", "capital": "Brasília", "continent": "Südamerika", "flag": "https://flagcdn.com/w320/br.png" },
+    { "id": "ZA", "name": "Südafrika", "capital": "Pretoria", "continent": "Afrika", "flag": "https://flagcdn.com/w320/za.png" },
+    { "id": "AU", "name": "Australien", "capital": "Canberra", "continent": "Ozeanien", "flag": "https://flagcdn.com/w320/au.png" },
+    { "id": "CA", "name": "Kanada", "capital": "Ottawa", "continent": "Nordamerika", "flag": "https://flagcdn.com/w320/ca.png" },
+    { "id": "IN", "name": "Indien", "capital": "Neu-Delhi", "continent": "Asien", "flag": "https://flagcdn.com/w320/in.png" },
+    { "id": "EG", "name": "Ägypten", "capital": "Kairo", "continent": "Afrika", "flag": "https://flagcdn.com/w320/eg.png" },
+    { "id": "AR", "name": "Argentinien", "capital": "Buenos Aires", "continent": "Südamerika", "flag": "https://flagcdn.com/w320/ar.png" }
+  ]
