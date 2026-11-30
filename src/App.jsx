@@ -1,115 +1,227 @@
-import React, { useState, useEffect } from 'react';
-import { ComposableMap, Geographies, Geography } from 'react-simple-maps';
-import countriesData from './countries.json';
+// Alle 193 UN-Mitglieder + Vatikanstadt, Kosovo, Palästina, Taiwan (197 Einträge)
+// Format: [ISO2, ISO-Numerisch (für die Karte), Name, Hauptstadt, Kontinent, Hinweis?]
 
-// Das ist die TopoJSON-Datei, die die Formen aller Länder der Welt enthält
-const geoUrl = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+const RAW = [
+  // ---------- Europa ----------
+  ["AL", "008", "Albanien", "Tirana", "Europa"],
+  ["AD", "020", "Andorra", "Andorra la Vella", "Europa"],
+  ["BE", "056", "Belgien", "Brüssel", "Europa"],
+  ["BA", "070", "Bosnien und Herzegowina", "Sarajevo", "Europa"],
+  ["BG", "100", "Bulgarien", "Sofia", "Europa"],
+  ["BY", "112", "Belarus", "Minsk", "Europa"],
+  ["DK", "208", "Dänemark", "Kopenhagen", "Europa"],
+  ["DE", "276", "Deutschland", "Berlin", "Europa"],
+  ["EE", "233", "Estland", "Tallinn", "Europa"],
+  ["FI", "246", "Finnland", "Helsinki", "Europa"],
+  ["FR", "250", "Frankreich", "Paris", "Europa"],
+  ["GR", "300", "Griechenland", "Athen", "Europa"],
+  ["IE", "372", "Irland", "Dublin", "Europa"],
+  ["IS", "352", "Island", "Reykjavík", "Europa"],
+  ["IT", "380", "Italien", "Rom", "Europa"],
+  ["XK", null, "Kosovo", "Pristina", "Europa", "Nicht von allen Staaten anerkannt."],
+  ["HR", "191", "Kroatien", "Zagreb", "Europa"],
+  ["LV", "428", "Lettland", "Riga", "Europa"],
+  ["LI", "438", "Liechtenstein", "Vaduz", "Europa"],
+  ["LT", "440", "Litauen", "Vilnius", "Europa"],
+  ["LU", "442", "Luxemburg", "Luxemburg", "Europa"],
+  ["MT", "470", "Malta", "Valletta", "Europa"],
+  ["MD", "498", "Moldau", "Chișinău", "Europa", "Deutsch auch: Kischinau."],
+  ["MC", "492", "Monaco", "Monaco", "Europa"],
+  ["ME", "499", "Montenegro", "Podgorica", "Europa"],
+  ["NL", "528", "Niederlande", "Amsterdam", "Europa", "Regierungssitz ist Den Haag."],
+  ["MK", "807", "Nordmazedonien", "Skopje", "Europa"],
+  ["NO", "578", "Norwegen", "Oslo", "Europa"],
+  ["AT", "040", "Österreich", "Wien", "Europa"],
+  ["PL", "616", "Polen", "Warschau", "Europa"],
+  ["PT", "620", "Portugal", "Lissabon", "Europa"],
+  ["RO", "642", "Rumänien", "Bukarest", "Europa"],
+  ["RU", "643", "Russland", "Moskau", "Europa"],
+  ["SM", "674", "San Marino", "San Marino", "Europa"],
+  ["SE", "752", "Schweden", "Stockholm", "Europa"],
+  ["CH", "756", "Schweiz", "Bern", "Europa", "Offiziell „Bundesstadt“."],
+  ["RS", "688", "Serbien", "Belgrad", "Europa"],
+  ["SK", "703", "Slowakei", "Bratislava", "Europa"],
+  ["SI", "705", "Slowenien", "Ljubljana", "Europa"],
+  ["ES", "724", "Spanien", "Madrid", "Europa"],
+  ["CZ", "203", "Tschechien", "Prag", "Europa"],
+  ["UA", "804", "Ukraine", "Kyjiw", "Europa", "Früher meist „Kiew“ geschrieben."],
+  ["HU", "348", "Ungarn", "Budapest", "Europa"],
+  ["VA", "336", "Vatikanstadt", "Vatikanstadt", "Europa"],
+  ["GB", "826", "Vereinigtes Königreich", "London", "Europa"],
+  ["CY", "196", "Zypern", "Nikosia", "Europa"],
 
-export default function App() {
-  const [currentCountry, setCurrentCountry] = useState(null);
-  const [options, setOptions] = useState([]);
-  const [message, setMessage] = useState("");
+  // ---------- Asien ----------
+  ["AF", "004", "Afghanistan", "Kabul", "Asien"],
+  ["AM", "051", "Armenien", "Jerewan", "Asien"],
+  ["AZ", "031", "Aserbaidschan", "Baku", "Asien"],
+  ["BH", "048", "Bahrain", "Manama", "Asien"],
+  ["BD", "050", "Bangladesch", "Dhaka", "Asien"],
+  ["BT", "064", "Bhutan", "Thimphu", "Asien"],
+  ["BN", "096", "Brunei", "Bandar Seri Begawan", "Asien"],
+  ["CN", "156", "China", "Peking", "Asien"],
+  ["GE", "268", "Georgien", "Tiflis", "Asien"],
+  ["IN", "356", "Indien", "Neu-Delhi", "Asien"],
+  ["ID", "360", "Indonesien", "Jakarta", "Asien"],
+  ["IQ", "368", "Irak", "Bagdad", "Asien"],
+  ["IR", "364", "Iran", "Teheran", "Asien"],
+  ["IL", "376", "Israel", "Jerusalem", "Asien", "International umstritten; viele Botschaften sind in Tel Aviv."],
+  ["JP", "392", "Japan", "Tokio", "Asien"],
+  ["YE", "887", "Jemen", "Sanaa", "Asien"],
+  ["JO", "400", "Jordanien", "Amman", "Asien"],
+  ["KH", "116", "Kambodscha", "Phnom Penh", "Asien"],
+  ["KZ", "398", "Kasachstan", "Astana", "Asien"],
+  ["QA", "634", "Katar", "Doha", "Asien"],
+  ["KG", "417", "Kirgisistan", "Bischkek", "Asien"],
+  ["KW", "414", "Kuwait", "Kuwait-Stadt", "Asien"],
+  ["LA", "418", "Laos", "Vientiane", "Asien"],
+  ["LB", "422", "Libanon", "Beirut", "Asien"],
+  ["MY", "458", "Malaysia", "Kuala Lumpur", "Asien", "Regierungssitz ist Putrajaya."],
+  ["MV", "462", "Malediven", "Malé", "Asien"],
+  ["MN", "496", "Mongolei", "Ulaanbaatar", "Asien", "Deutsch auch: Ulan-Bator."],
+  ["MM", "104", "Myanmar", "Naypyidaw", "Asien"],
+  ["NP", "524", "Nepal", "Kathmandu", "Asien"],
+  ["KP", "408", "Nordkorea", "Pjöngjang", "Asien"],
+  ["OM", "512", "Oman", "Maskat", "Asien"],
+  ["TL", "626", "Osttimor", "Dili", "Asien"],
+  ["PK", "586", "Pakistan", "Islamabad", "Asien"],
+  ["PS", "275", "Palästina", "Ramallah", "Asien", "Ramallah ist Verwaltungssitz; beansprucht wird Ost-Jerusalem."],
+  ["PH", "608", "Philippinen", "Manila", "Asien"],
+  ["SA", "682", "Saudi-Arabien", "Riad", "Asien"],
+  ["SG", "702", "Singapur", "Singapur", "Asien"],
+  ["LK", "144", "Sri Lanka", "Sri Jayewardenepura Kotte", "Asien", "Größte Stadt und Wirtschaftszentrum ist Colombo."],
+  ["KR", "410", "Südkorea", "Seoul", "Asien"],
+  ["SY", "760", "Syrien", "Damaskus", "Asien"],
+  ["TJ", "762", "Tadschikistan", "Duschanbe", "Asien"],
+  ["TW", "158", "Taiwan", "Taipeh", "Asien", "Nur von wenigen Staaten offiziell anerkannt."],
+  ["TH", "764", "Thailand", "Bangkok", "Asien"],
+  ["TR", "792", "Türkei", "Ankara", "Asien"],
+  ["TM", "795", "Turkmenistan", "Aschgabat", "Asien"],
+  ["UZ", "860", "Usbekistan", "Taschkent", "Asien"],
+  ["AE", "784", "Vereinigte Arabische Emirate", "Abu Dhabi", "Asien"],
+  ["VN", "704", "Vietnam", "Hanoi", "Asien"],
 
-  const startNewRound = () => {
-    setMessage("");
-    
-    // 1. Zufälliges Land auswählen
-    const randomIndex = Math.floor(Math.random() * countriesData.length);
-    const selected = countriesData[randomIndex];
-    setCurrentCountry(selected);
+  // ---------- Afrika ----------
+  ["EG", "818", "Ägypten", "Kairo", "Afrika"],
+  ["GQ", "226", "Äquatorialguinea", "Malabo", "Afrika"],
+  ["ET", "231", "Äthiopien", "Addis Abeba", "Afrika"],
+  ["DZ", "012", "Algerien", "Algier", "Afrika"],
+  ["AO", "024", "Angola", "Luanda", "Afrika"],
+  ["BJ", "204", "Benin", "Porto-Novo", "Afrika", "Regierungssitz ist Cotonou."],
+  ["BW", "072", "Botswana", "Gaborone", "Afrika"],
+  ["BF", "854", "Burkina Faso", "Ouagadougou", "Afrika"],
+  ["BI", "108", "Burundi", "Gitega", "Afrika", "Bis 2019 war Bujumbura die Hauptstadt."],
+  ["DJ", "262", "Dschibuti", "Dschibuti", "Afrika"],
+  ["CI", "384", "Elfenbeinküste", "Yamoussoukro", "Afrika", "Wirtschaftszentrum ist Abidjan."],
+  ["ER", "232", "Eritrea", "Asmara", "Afrika"],
+  ["SZ", "748", "Eswatini", "Mbabane", "Afrika", "Königlicher und legislativer Sitz ist Lobamba."],
+  ["GA", "266", "Gabun", "Libreville", "Afrika"],
+  ["GM", "270", "Gambia", "Banjul", "Afrika"],
+  ["GH", "288", "Ghana", "Accra", "Afrika"],
+  ["GN", "324", "Guinea", "Conakry", "Afrika"],
+  ["GW", "624", "Guinea-Bissau", "Bissau", "Afrika"],
+  ["CM", "120", "Kamerun", "Jaunde", "Afrika"],
+  ["CV", "132", "Kap Verde", "Praia", "Afrika"],
+  ["KE", "404", "Kenia", "Nairobi", "Afrika"],
+  ["KM", "174", "Komoren", "Moroni", "Afrika"],
+  ["CD", "180", "Demokratische Republik Kongo", "Kinshasa", "Afrika"],
+  ["CG", "178", "Republik Kongo", "Brazzaville", "Afrika"],
+  ["LS", "426", "Lesotho", "Maseru", "Afrika"],
+  ["LR", "430", "Liberia", "Monrovia", "Afrika"],
+  ["LY", "434", "Libyen", "Tripolis", "Afrika"],
+  ["MG", "450", "Madagaskar", "Antananarivo", "Afrika"],
+  ["MW", "454", "Malawi", "Lilongwe", "Afrika"],
+  ["ML", "466", "Mali", "Bamako", "Afrika"],
+  ["MA", "504", "Marokko", "Rabat", "Afrika"],
+  ["MR", "478", "Mauretanien", "Nouakchott", "Afrika"],
+  ["MU", "480", "Mauritius", "Port Louis", "Afrika"],
+  ["MZ", "508", "Mosambik", "Maputo", "Afrika"],
+  ["NA", "516", "Namibia", "Windhoek", "Afrika"],
+  ["NE", "562", "Niger", "Niamey", "Afrika"],
+  ["NG", "566", "Nigeria", "Abuja", "Afrika"],
+  ["RW", "646", "Ruanda", "Kigali", "Afrika"],
+  ["ZM", "894", "Sambia", "Lusaka", "Afrika"],
+  ["ST", "678", "São Tomé und Príncipe", "São Tomé", "Afrika"],
+  ["SN", "686", "Senegal", "Dakar", "Afrika"],
+  ["SC", "690", "Seychellen", "Victoria", "Afrika"],
+  ["SL", "694", "Sierra Leone", "Freetown", "Afrika"],
+  ["ZW", "716", "Simbabwe", "Harare", "Afrika"],
+  ["SO", "706", "Somalia", "Mogadischu", "Afrika"],
+  ["SD", "729", "Sudan", "Khartum", "Afrika"],
+  ["ZA", "710", "Südafrika", "Pretoria", "Afrika", "Südafrika hat drei Hauptstädte: Pretoria (Regierung), Kapstadt (Parlament), Bloemfontein (Justiz)."],
+  ["SS", "728", "Südsudan", "Juba", "Afrika"],
+  ["TZ", "834", "Tansania", "Dodoma", "Afrika", "Größte Stadt ist Daressalam."],
+  ["TG", "768", "Togo", "Lomé", "Afrika"],
+  ["TD", "148", "Tschad", "N’Djamena", "Afrika"],
+  ["TN", "788", "Tunesien", "Tunis", "Afrika"],
+  ["UG", "800", "Uganda", "Kampala", "Afrika"],
+  ["CF", "140", "Zentralafrikanische Republik", "Bangui", "Afrika"],
 
-    // 2. Drei falsche Antworten suchen
-    let wrongOptions = countriesData
-      .filter((c) => c.id !== selected.id)
-      .sort(() => 0.5 - Math.random())
-      .slice(0, 3)
-      .map(c => c.capital);
+  // ---------- Nordamerika (inkl. Mittelamerika & Karibik) ----------
+  ["AG", "028", "Antigua und Barbuda", "Saint John’s", "Nordamerika"],
+  ["BS", "044", "Bahamas", "Nassau", "Nordamerika"],
+  ["BB", "052", "Barbados", "Bridgetown", "Nordamerika"],
+  ["BZ", "084", "Belize", "Belmopan", "Nordamerika"],
+  ["CR", "188", "Costa Rica", "San José", "Nordamerika"],
+  ["DM", "212", "Dominica", "Roseau", "Nordamerika"],
+  ["DO", "214", "Dominikanische Republik", "Santo Domingo", "Nordamerika"],
+  ["SV", "222", "El Salvador", "San Salvador", "Nordamerika"],
+  ["GD", "308", "Grenada", "St. George’s", "Nordamerika"],
+  ["GT", "320", "Guatemala", "Guatemala-Stadt", "Nordamerika"],
+  ["HT", "332", "Haiti", "Port-au-Prince", "Nordamerika"],
+  ["HN", "340", "Honduras", "Tegucigalpa", "Nordamerika"],
+  ["JM", "388", "Jamaika", "Kingston", "Nordamerika"],
+  ["CA", "124", "Kanada", "Ottawa", "Nordamerika"],
+  ["CU", "192", "Kuba", "Havanna", "Nordamerika"],
+  ["MX", "484", "Mexiko", "Mexiko-Stadt", "Nordamerika"],
+  ["NI", "558", "Nicaragua", "Managua", "Nordamerika"],
+  ["PA", "591", "Panama", "Panama-Stadt", "Nordamerika"],
+  ["KN", "659", "St. Kitts und Nevis", "Basseterre", "Nordamerika"],
+  ["LC", "662", "St. Lucia", "Castries", "Nordamerika"],
+  ["VC", "670", "St. Vincent und die Grenadinen", "Kingstown", "Nordamerika"],
+  ["TT", "780", "Trinidad und Tobago", "Port of Spain", "Nordamerika"],
+  ["US", "840", "Vereinigte Staaten", "Washington, D.C.", "Nordamerika"],
 
-    // 3. Richtige Antwort hinzufügen und mischen
-    const allOptions = [...wrongOptions, selected.capital].sort(() => 0.5 - Math.random());
-    setOptions(allOptions);
-  };
+  // ---------- Südamerika ----------
+  ["AR", "032", "Argentinien", "Buenos Aires", "Südamerika"],
+  ["BO", "068", "Bolivien", "Sucre", "Südamerika", "Sucre ist die verfassungsmäßige Hauptstadt, Regierungssitz ist La Paz."],
+  ["BR", "076", "Brasilien", "Brasília", "Südamerika"],
+  ["CL", "152", "Chile", "Santiago de Chile", "Südamerika"],
+  ["EC", "218", "Ecuador", "Quito", "Südamerika"],
+  ["GY", "328", "Guyana", "Georgetown", "Südamerika"],
+  ["CO", "170", "Kolumbien", "Bogotá", "Südamerika"],
+  ["PY", "600", "Paraguay", "Asunción", "Südamerika"],
+  ["PE", "604", "Peru", "Lima", "Südamerika"],
+  ["SR", "740", "Suriname", "Paramaribo", "Südamerika"],
+  ["UY", "858", "Uruguay", "Montevideo", "Südamerika"],
+  ["VE", "862", "Venezuela", "Caracas", "Südamerika"],
 
-  useEffect(() => {
-    startNewRound();
-  }, []);
+  // ---------- Ozeanien ----------
+  ["AU", "036", "Australien", "Canberra", "Ozeanien"],
+  ["FJ", "242", "Fidschi", "Suva", "Ozeanien"],
+  ["KI", "296", "Kiribati", "South Tarawa", "Ozeanien"],
+  ["MH", "584", "Marshallinseln", "Majuro", "Ozeanien"],
+  ["FM", "583", "Mikronesien", "Palikir", "Ozeanien"],
+  ["NR", "520", "Nauru", "Yaren", "Ozeanien", "Nauru hat keine offizielle Hauptstadt; Yaren ist der Regierungssitz."],
+  ["NZ", "554", "Neuseeland", "Wellington", "Ozeanien"],
+  ["PW", "585", "Palau", "Ngerulmud", "Ozeanien"],
+  ["PG", "598", "Papua-Neuguinea", "Port Moresby", "Ozeanien"],
+  ["SB", "090", "Salomonen", "Honiara", "Ozeanien"],
+  ["WS", "882", "Samoa", "Apia", "Ozeanien"],
+  ["TO", "776", "Tonga", "Nukuʻalofa", "Ozeanien"],
+  ["TV", "798", "Tuvalu", "Funafuti", "Ozeanien"],
+  ["VU", "548", "Vanuatu", "Port Vila", "Ozeanien"],
+];
 
-  const handleGuess = (guess) => {
-    if (guess === currentCountry.capital) {
-      setMessage("🎉 Richtig!");
-      setTimeout(startNewRound, 1500);
-    } else {
-      setMessage(`❌ Falsch! Die Hauptstadt von ${currentCountry.name} ist ${currentCountry.capital}.`);
-    }
-  };
+export const CONTINENTS = ["Europa", "Asien", "Afrika", "Nordamerika", "Südamerika", "Ozeanien"];
 
-  if (!currentCountry) return <div>Lädt...</div>;
+const countries = RAW.map(([iso2, numeric, name, capital, continent, note]) => ({
+  iso2,
+  numeric,
+  name,
+  capital,
+  continent,
+  note: note || null,
+  flag: `https://flagcdn.com/w320/${iso2.toLowerCase()}.png`,
+}));
 
-  return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center', fontFamily: 'sans-serif', padding: '20px' }}>
-      <h1>🌍 Geo-Lern-App</h1>
-      
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px', justifyContent: 'center', margin: '20px 0' }}>
-        
-        {/* Linke Spalte: Flagge & Infos */}
-        <div style={{ flex: '1 1 300px', padding: '20px', backgroundColor: '#f9f9f9', borderRadius: '12px' }}>
-          <h2>Wie heißt die Hauptstadt von {currentCountry.name}?</h2>
-          <p style={{ color: '#666', fontWeight: 'bold' }}>Kontinent: {currentCountry.continent}</p>
-          <img 
-            src={currentCountry.flag} 
-            alt={`Flagge von ${currentCountry.name}`} 
-            style={{ width: '100%', maxWidth: '250px', border: '1px solid #ddd', borderRadius: '8px', marginTop: '10px' }} 
-          />
-        </div>
-
-        {/* Rechte Spalte: Die SVG-Weltkarte */}
-        <div style={{ flex: '1 1 400px', backgroundColor: '#eefcfd', borderRadius: '12px', padding: '10px', overflow: 'hidden' }}>
-          <ComposableMap projectionConfig={{ scale: 140 }}>
-            <Geographies geography={geoUrl}>
-              {({ geographies }) =>
-                geographies.map((geo) => {
-                  // Prüfen, ob das aktuell gerenderte Land unser gesuchtes Land ist
-                  const isTarget = geo.id === currentCountry.iso3;
-                  return (
-                    <Geography
-                      key={geo.rsmKey}
-                      geography={geo}
-                      fill={isTarget ? "#FF5722" : "#D6D6DA"}
-                      stroke="#FFFFFF"
-                      strokeWidth={0.5}
-                      style={{
-                        default: { outline: "none" },
-                        hover: { outline: "none", fill: isTarget ? "#FF5722" : "#C5C5C5" },
-                        pressed: { outline: "none" },
-                      }}
-                    />
-                  );
-                })
-              }
-            </Geographies>
-          </ComposableMap>
-        </div>
-      </div>
-
-      {/* Multiple-Choice-Buttons */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginTop: '20px' }}>
-        {options.map((option, index) => (
-          <button 
-            key={index} 
-            onClick={() => handleGuess(option)}
-            style={{ padding: '15px', fontSize: '18px', cursor: 'pointer', borderRadius: '8px', border: 'none', backgroundColor: '#007BFF', color: 'white', fontWeight: 'bold' }}
-          >
-            {option}
-          </button>
-        ))}
-      </div>
-
-      {/* Ergebnis-Nachricht */}
-      {message && (
-        <div style={{ marginTop: '20px', fontSize: '20px', fontWeight: 'bold', color: message.includes("Richtig") ? "green" : "red" }}>
-          {message}
-        </div>
-      )}
-    </div>
-  );
-}
+export default countries;
