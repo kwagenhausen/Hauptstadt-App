@@ -1,227 +1,952 @@
-// Alle 193 UN-Mitglieder + Vatikanstadt, Kosovo, Palästina, Taiwan (197 Einträge)
-// Format: [ISO2, ISO-Numerisch (für die Karte), Name, Hauptstadt, Kontinent, Hinweis?]
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ComposableMap, Geographies, Geography, Marker } from 'react-simple-maps';
+import { feature } from 'topojson-client';
+import { geoArea, geoBounds, geoCentroid } from 'd3-geo';
+import countries, { CONTINENTS } from './countries';
 
-const RAW = [
-  // ---------- Europa ----------
-  ["AL", "008", "Albanien", "Tirana", "Europa"],
-  ["AD", "020", "Andorra", "Andorra la Vella", "Europa"],
-  ["BE", "056", "Belgien", "Brüssel", "Europa"],
-  ["BA", "070", "Bosnien und Herzegowina", "Sarajevo", "Europa"],
-  ["BG", "100", "Bulgarien", "Sofia", "Europa"],
-  ["BY", "112", "Belarus", "Minsk", "Europa"],
-  ["DK", "208", "Dänemark", "Kopenhagen", "Europa"],
-  ["DE", "276", "Deutschland", "Berlin", "Europa"],
-  ["EE", "233", "Estland", "Tallinn", "Europa"],
-  ["FI", "246", "Finnland", "Helsinki", "Europa"],
-  ["FR", "250", "Frankreich", "Paris", "Europa"],
-  ["GR", "300", "Griechenland", "Athen", "Europa"],
-  ["IE", "372", "Irland", "Dublin", "Europa"],
-  ["IS", "352", "Island", "Reykjavík", "Europa"],
-  ["IT", "380", "Italien", "Rom", "Europa"],
-  ["XK", null, "Kosovo", "Pristina", "Europa", "Nicht von allen Staaten anerkannt."],
-  ["HR", "191", "Kroatien", "Zagreb", "Europa"],
-  ["LV", "428", "Lettland", "Riga", "Europa"],
-  ["LI", "438", "Liechtenstein", "Vaduz", "Europa"],
-  ["LT", "440", "Litauen", "Vilnius", "Europa"],
-  ["LU", "442", "Luxemburg", "Luxemburg", "Europa"],
-  ["MT", "470", "Malta", "Valletta", "Europa"],
-  ["MD", "498", "Moldau", "Chișinău", "Europa", "Deutsch auch: Kischinau."],
-  ["MC", "492", "Monaco", "Monaco", "Europa"],
-  ["ME", "499", "Montenegro", "Podgorica", "Europa"],
-  ["NL", "528", "Niederlande", "Amsterdam", "Europa", "Regierungssitz ist Den Haag."],
-  ["MK", "807", "Nordmazedonien", "Skopje", "Europa"],
-  ["NO", "578", "Norwegen", "Oslo", "Europa"],
-  ["AT", "040", "Österreich", "Wien", "Europa"],
-  ["PL", "616", "Polen", "Warschau", "Europa"],
-  ["PT", "620", "Portugal", "Lissabon", "Europa"],
-  ["RO", "642", "Rumänien", "Bukarest", "Europa"],
-  ["RU", "643", "Russland", "Moskau", "Europa"],
-  ["SM", "674", "San Marino", "San Marino", "Europa"],
-  ["SE", "752", "Schweden", "Stockholm", "Europa"],
-  ["CH", "756", "Schweiz", "Bern", "Europa", "Offiziell „Bundesstadt“."],
-  ["RS", "688", "Serbien", "Belgrad", "Europa"],
-  ["SK", "703", "Slowakei", "Bratislava", "Europa"],
-  ["SI", "705", "Slowenien", "Ljubljana", "Europa"],
-  ["ES", "724", "Spanien", "Madrid", "Europa"],
-  ["CZ", "203", "Tschechien", "Prag", "Europa"],
-  ["UA", "804", "Ukraine", "Kyjiw", "Europa", "Früher meist „Kiew“ geschrieben."],
-  ["HU", "348", "Ungarn", "Budapest", "Europa"],
-  ["VA", "336", "Vatikanstadt", "Vatikanstadt", "Europa"],
-  ["GB", "826", "Vereinigtes Königreich", "London", "Europa"],
-  ["CY", "196", "Zypern", "Nikosia", "Europa"],
+// ------------------------------------------------------------------
+// Konstanten
+// ------------------------------------------------------------------
 
-  // ---------- Asien ----------
-  ["AF", "004", "Afghanistan", "Kabul", "Asien"],
-  ["AM", "051", "Armenien", "Jerewan", "Asien"],
-  ["AZ", "031", "Aserbaidschan", "Baku", "Asien"],
-  ["BH", "048", "Bahrain", "Manama", "Asien"],
-  ["BD", "050", "Bangladesch", "Dhaka", "Asien"],
-  ["BT", "064", "Bhutan", "Thimphu", "Asien"],
-  ["BN", "096", "Brunei", "Bandar Seri Begawan", "Asien"],
-  ["CN", "156", "China", "Peking", "Asien"],
-  ["GE", "268", "Georgien", "Tiflis", "Asien"],
-  ["IN", "356", "Indien", "Neu-Delhi", "Asien"],
-  ["ID", "360", "Indonesien", "Jakarta", "Asien"],
-  ["IQ", "368", "Irak", "Bagdad", "Asien"],
-  ["IR", "364", "Iran", "Teheran", "Asien"],
-  ["IL", "376", "Israel", "Jerusalem", "Asien", "International umstritten; viele Botschaften sind in Tel Aviv."],
-  ["JP", "392", "Japan", "Tokio", "Asien"],
-  ["YE", "887", "Jemen", "Sanaa", "Asien"],
-  ["JO", "400", "Jordanien", "Amman", "Asien"],
-  ["KH", "116", "Kambodscha", "Phnom Penh", "Asien"],
-  ["KZ", "398", "Kasachstan", "Astana", "Asien"],
-  ["QA", "634", "Katar", "Doha", "Asien"],
-  ["KG", "417", "Kirgisistan", "Bischkek", "Asien"],
-  ["KW", "414", "Kuwait", "Kuwait-Stadt", "Asien"],
-  ["LA", "418", "Laos", "Vientiane", "Asien"],
-  ["LB", "422", "Libanon", "Beirut", "Asien"],
-  ["MY", "458", "Malaysia", "Kuala Lumpur", "Asien", "Regierungssitz ist Putrajaya."],
-  ["MV", "462", "Malediven", "Malé", "Asien"],
-  ["MN", "496", "Mongolei", "Ulaanbaatar", "Asien", "Deutsch auch: Ulan-Bator."],
-  ["MM", "104", "Myanmar", "Naypyidaw", "Asien"],
-  ["NP", "524", "Nepal", "Kathmandu", "Asien"],
-  ["KP", "408", "Nordkorea", "Pjöngjang", "Asien"],
-  ["OM", "512", "Oman", "Maskat", "Asien"],
-  ["TL", "626", "Osttimor", "Dili", "Asien"],
-  ["PK", "586", "Pakistan", "Islamabad", "Asien"],
-  ["PS", "275", "Palästina", "Ramallah", "Asien", "Ramallah ist Verwaltungssitz; beansprucht wird Ost-Jerusalem."],
-  ["PH", "608", "Philippinen", "Manila", "Asien"],
-  ["SA", "682", "Saudi-Arabien", "Riad", "Asien"],
-  ["SG", "702", "Singapur", "Singapur", "Asien"],
-  ["LK", "144", "Sri Lanka", "Sri Jayewardenepura Kotte", "Asien", "Größte Stadt und Wirtschaftszentrum ist Colombo."],
-  ["KR", "410", "Südkorea", "Seoul", "Asien"],
-  ["SY", "760", "Syrien", "Damaskus", "Asien"],
-  ["TJ", "762", "Tadschikistan", "Duschanbe", "Asien"],
-  ["TW", "158", "Taiwan", "Taipeh", "Asien", "Nur von wenigen Staaten offiziell anerkannt."],
-  ["TH", "764", "Thailand", "Bangkok", "Asien"],
-  ["TR", "792", "Türkei", "Ankara", "Asien"],
-  ["TM", "795", "Turkmenistan", "Aschgabat", "Asien"],
-  ["UZ", "860", "Usbekistan", "Taschkent", "Asien"],
-  ["AE", "784", "Vereinigte Arabische Emirate", "Abu Dhabi", "Asien"],
-  ["VN", "704", "Vietnam", "Hanoi", "Asien"],
+// 50m-Auflösung: enthält auch Kleinstaaten wie Malta, Singapur oder Monaco
+const GEO_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json';
+const STORAGE_KEY = 'geo-lern-app-v1';
+const DAY = 24 * 60 * 60 * 1000;
 
-  // ---------- Afrika ----------
-  ["EG", "818", "Ägypten", "Kairo", "Afrika"],
-  ["GQ", "226", "Äquatorialguinea", "Malabo", "Afrika"],
-  ["ET", "231", "Äthiopien", "Addis Abeba", "Afrika"],
-  ["DZ", "012", "Algerien", "Algier", "Afrika"],
-  ["AO", "024", "Angola", "Luanda", "Afrika"],
-  ["BJ", "204", "Benin", "Porto-Novo", "Afrika", "Regierungssitz ist Cotonou."],
-  ["BW", "072", "Botswana", "Gaborone", "Afrika"],
-  ["BF", "854", "Burkina Faso", "Ouagadougou", "Afrika"],
-  ["BI", "108", "Burundi", "Gitega", "Afrika", "Bis 2019 war Bujumbura die Hauptstadt."],
-  ["DJ", "262", "Dschibuti", "Dschibuti", "Afrika"],
-  ["CI", "384", "Elfenbeinküste", "Yamoussoukro", "Afrika", "Wirtschaftszentrum ist Abidjan."],
-  ["ER", "232", "Eritrea", "Asmara", "Afrika"],
-  ["SZ", "748", "Eswatini", "Mbabane", "Afrika", "Königlicher und legislativer Sitz ist Lobamba."],
-  ["GA", "266", "Gabun", "Libreville", "Afrika"],
-  ["GM", "270", "Gambia", "Banjul", "Afrika"],
-  ["GH", "288", "Ghana", "Accra", "Afrika"],
-  ["GN", "324", "Guinea", "Conakry", "Afrika"],
-  ["GW", "624", "Guinea-Bissau", "Bissau", "Afrika"],
-  ["CM", "120", "Kamerun", "Jaunde", "Afrika"],
-  ["CV", "132", "Kap Verde", "Praia", "Afrika"],
-  ["KE", "404", "Kenia", "Nairobi", "Afrika"],
-  ["KM", "174", "Komoren", "Moroni", "Afrika"],
-  ["CD", "180", "Demokratische Republik Kongo", "Kinshasa", "Afrika"],
-  ["CG", "178", "Republik Kongo", "Brazzaville", "Afrika"],
-  ["LS", "426", "Lesotho", "Maseru", "Afrika"],
-  ["LR", "430", "Liberia", "Monrovia", "Afrika"],
-  ["LY", "434", "Libyen", "Tripolis", "Afrika"],
-  ["MG", "450", "Madagaskar", "Antananarivo", "Afrika"],
-  ["MW", "454", "Malawi", "Lilongwe", "Afrika"],
-  ["ML", "466", "Mali", "Bamako", "Afrika"],
-  ["MA", "504", "Marokko", "Rabat", "Afrika"],
-  ["MR", "478", "Mauretanien", "Nouakchott", "Afrika"],
-  ["MU", "480", "Mauritius", "Port Louis", "Afrika"],
-  ["MZ", "508", "Mosambik", "Maputo", "Afrika"],
-  ["NA", "516", "Namibia", "Windhoek", "Afrika"],
-  ["NE", "562", "Niger", "Niamey", "Afrika"],
-  ["NG", "566", "Nigeria", "Abuja", "Afrika"],
-  ["RW", "646", "Ruanda", "Kigali", "Afrika"],
-  ["ZM", "894", "Sambia", "Lusaka", "Afrika"],
-  ["ST", "678", "São Tomé und Príncipe", "São Tomé", "Afrika"],
-  ["SN", "686", "Senegal", "Dakar", "Afrika"],
-  ["SC", "690", "Seychellen", "Victoria", "Afrika"],
-  ["SL", "694", "Sierra Leone", "Freetown", "Afrika"],
-  ["ZW", "716", "Simbabwe", "Harare", "Afrika"],
-  ["SO", "706", "Somalia", "Mogadischu", "Afrika"],
-  ["SD", "729", "Sudan", "Khartum", "Afrika"],
-  ["ZA", "710", "Südafrika", "Pretoria", "Afrika", "Südafrika hat drei Hauptstädte: Pretoria (Regierung), Kapstadt (Parlament), Bloemfontein (Justiz)."],
-  ["SS", "728", "Südsudan", "Juba", "Afrika"],
-  ["TZ", "834", "Tansania", "Dodoma", "Afrika", "Größte Stadt ist Daressalam."],
-  ["TG", "768", "Togo", "Lomé", "Afrika"],
-  ["TD", "148", "Tschad", "N’Djamena", "Afrika"],
-  ["TN", "788", "Tunesien", "Tunis", "Afrika"],
-  ["UG", "800", "Uganda", "Kampala", "Afrika"],
-  ["CF", "140", "Zentralafrikanische Republik", "Bangui", "Afrika"],
+// Lernkarteikasten (Leitner): Fach 0 = gerade falsch, Fach 5 = sitzt
+// Wert = Tage bis zur nächsten Wiederholung
+const INTERVALS = [0, 1, 3, 7, 14, 30];
+const MASTERED_BOX = 4;
+const MAX_NEW_PER_ROUND = 6;
+const DAILY_GOAL = 20;
 
-  // ---------- Nordamerika (inkl. Mittelamerika & Karibik) ----------
-  ["AG", "028", "Antigua und Barbuda", "Saint John’s", "Nordamerika"],
-  ["BS", "044", "Bahamas", "Nassau", "Nordamerika"],
-  ["BB", "052", "Barbados", "Bridgetown", "Nordamerika"],
-  ["BZ", "084", "Belize", "Belmopan", "Nordamerika"],
-  ["CR", "188", "Costa Rica", "San José", "Nordamerika"],
-  ["DM", "212", "Dominica", "Roseau", "Nordamerika"],
-  ["DO", "214", "Dominikanische Republik", "Santo Domingo", "Nordamerika"],
-  ["SV", "222", "El Salvador", "San Salvador", "Nordamerika"],
-  ["GD", "308", "Grenada", "St. George’s", "Nordamerika"],
-  ["GT", "320", "Guatemala", "Guatemala-Stadt", "Nordamerika"],
-  ["HT", "332", "Haiti", "Port-au-Prince", "Nordamerika"],
-  ["HN", "340", "Honduras", "Tegucigalpa", "Nordamerika"],
-  ["JM", "388", "Jamaika", "Kingston", "Nordamerika"],
-  ["CA", "124", "Kanada", "Ottawa", "Nordamerika"],
-  ["CU", "192", "Kuba", "Havanna", "Nordamerika"],
-  ["MX", "484", "Mexiko", "Mexiko-Stadt", "Nordamerika"],
-  ["NI", "558", "Nicaragua", "Managua", "Nordamerika"],
-  ["PA", "591", "Panama", "Panama-Stadt", "Nordamerika"],
-  ["KN", "659", "St. Kitts und Nevis", "Basseterre", "Nordamerika"],
-  ["LC", "662", "St. Lucia", "Castries", "Nordamerika"],
-  ["VC", "670", "St. Vincent und die Grenadinen", "Kingstown", "Nordamerika"],
-  ["TT", "780", "Trinidad und Tobago", "Port of Spain", "Nordamerika"],
-  ["US", "840", "Vereinigte Staaten", "Washington, D.C.", "Nordamerika"],
+const MODES = {
+  capital: { label: 'Hauptstädte', icon: '🏛️' },
+  flag: { label: 'Flaggen', icon: '🚩' },
+  map: { label: 'Karte', icon: '🗺️' },
+};
+const MODE_KEYS = Object.keys(MODES);
 
-  // ---------- Südamerika ----------
-  ["AR", "032", "Argentinien", "Buenos Aires", "Südamerika"],
-  ["BO", "068", "Bolivien", "Sucre", "Südamerika", "Sucre ist die verfassungsmäßige Hauptstadt, Regierungssitz ist La Paz."],
-  ["BR", "076", "Brasilien", "Brasília", "Südamerika"],
-  ["CL", "152", "Chile", "Santiago de Chile", "Südamerika"],
-  ["EC", "218", "Ecuador", "Quito", "Südamerika"],
-  ["GY", "328", "Guyana", "Georgetown", "Südamerika"],
-  ["CO", "170", "Kolumbien", "Bogotá", "Südamerika"],
-  ["PY", "600", "Paraguay", "Asunción", "Südamerika"],
-  ["PE", "604", "Peru", "Lima", "Südamerika"],
-  ["SR", "740", "Suriname", "Paramaribo", "Südamerika"],
-  ["UY", "858", "Uruguay", "Montevideo", "Südamerika"],
-  ["VE", "862", "Venezuela", "Caracas", "Südamerika"],
+const COLORS = {
+  land: '#D5DAE3',
+  landStroke: '#FFFFFF',
+  target: '#FF5722',
+};
 
-  // ---------- Ozeanien ----------
-  ["AU", "036", "Australien", "Canberra", "Ozeanien"],
-  ["FJ", "242", "Fidschi", "Suva", "Ozeanien"],
-  ["KI", "296", "Kiribati", "South Tarawa", "Ozeanien"],
-  ["MH", "584", "Marshallinseln", "Majuro", "Ozeanien"],
-  ["FM", "583", "Mikronesien", "Palikir", "Ozeanien"],
-  ["NR", "520", "Nauru", "Yaren", "Ozeanien", "Nauru hat keine offizielle Hauptstadt; Yaren ist der Regierungssitz."],
-  ["NZ", "554", "Neuseeland", "Wellington", "Ozeanien"],
-  ["PW", "585", "Palau", "Ngerulmud", "Ozeanien"],
-  ["PG", "598", "Papua-Neuguinea", "Port Moresby", "Ozeanien"],
-  ["SB", "090", "Salomonen", "Honiara", "Ozeanien"],
-  ["WS", "882", "Samoa", "Apia", "Ozeanien"],
-  ["TO", "776", "Tonga", "Nukuʻalofa", "Ozeanien"],
-  ["TV", "798", "Tuvalu", "Funafuti", "Ozeanien"],
-  ["VU", "548", "Vanuatu", "Port Vila", "Ozeanien"],
+// ------------------------------------------------------------------
+// Hilfsfunktionen
+// ------------------------------------------------------------------
+
+const shuffle = (arr) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+const dayKey = (offset = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const DEFAULT_DATA = {
+  cards: {}, // "capital:DE" -> { box, due, seen, right, wrong }
+  stats: { day: null, streak: 0, dayAnswered: 0, dayCorrect: 0 },
+  settings: { mode: 'mix', region: 'Alle', length: 10 },
+};
+
+const loadData = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_DATA;
+    const parsed = JSON.parse(raw);
+    return {
+      cards: parsed.cards || {},
+      stats: { ...DEFAULT_DATA.stats, ...parsed.stats },
+      settings: { ...DEFAULT_DATA.settings, ...parsed.settings },
+    };
+  } catch {
+    return DEFAULT_DATA;
+  }
+};
+
+const saveData = (data) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    /* Speicher voll oder gesperrt – dann eben ohne Speichern */
+  }
+};
+
+const currentStreak = (stats) =>
+  stats.day === dayKey() || stats.day === dayKey(-1) ? stats.streak : 0;
+
+const boxClass = (st) => {
+  if (!st) return 'none';
+  if (st.box >= MASTERED_BOX) return 'good';
+  if (st.box >= 2) return 'mid';
+  return 'bad';
+};
+
+// ------------------------------------------------------------------
+// Weltkarte laden & Länder finden
+// ------------------------------------------------------------------
+
+function useWorld() {
+  const [world, setWorld] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetch(GEO_URL)
+      .then((r) => r.json())
+      .then((topo) => {
+        const fc = feature(topo, topo.objects.countries);
+        const byKey = {};
+        fc.features.forEach((f) => {
+          if (f.id != null) byKey[String(f.id)] = f;
+          if (f.properties?.name) byKey[`name:${f.properties.name}`] = f;
+        });
+        if (alive) setWorld({ topo, byKey, focusCache: {} });
+      })
+      .catch(() => alive && setWorld({ error: true }));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return world;
+}
+
+const geoReady = (world) => !!world && !world.error;
+
+const findFeature = (world, country) => {
+  if (!geoReady(world)) return null;
+  if (country.numeric) return world.byKey[country.numeric] || null;
+  return world.byKey[`name:${country.name}`] || null; // z. B. Kosovo (hat keinen ISO-Code)
+};
+
+// Mittelpunkt + Zoom berechnen (bei mehreren Teilen: größtes Teil, z. B. Festland-Frankreich)
+const focusFor = (world, country, feat) => {
+  if (world.focusCache[country.iso2]) return world.focusCache[country.iso2];
+  let shape = feat.geometry;
+  if (shape.type === 'MultiPolygon') {
+    let best = null;
+    let bestArea = -1;
+    shape.coordinates.forEach((coords) => {
+      const poly = { type: 'Polygon', coordinates: coords };
+      let a = geoArea(poly);
+      if (a > 2 * Math.PI) a = 4 * Math.PI - a; // falsche Umlaufrichtung abfangen
+      if (a > bestArea) {
+        bestArea = a;
+        best = poly;
+      }
+    });
+    shape = best;
+  }
+  const [lon, lat] = geoCentroid(shape);
+  const [[w, s], [e, n]] = geoBounds(shape);
+  let dx = e - w;
+  if (dx < 0) dx += 360;
+  const size = Math.max(dx, (n - s) * 1.3, 0.1);
+  const focus = { lon, lat, zoom: clamp(45 / size, 1, 8), small: size < 2.5 };
+  world.focusCache[country.iso2] = focus;
+  return focus;
+};
+
+// ------------------------------------------------------------------
+// Lernlogik
+// ------------------------------------------------------------------
+
+const getCandidates = (settings, world, cards) => {
+  const modes = settings.mode === 'mix' ? MODE_KEYS : [settings.mode];
+  const list = [];
+  countries.forEach((country) => {
+    if (settings.region !== 'Alle' && country.continent !== settings.region) return;
+    modes.forEach((mode) => {
+      if (mode === 'map' && !findFeature(world, country)) return;
+      const key = `${mode}:${country.iso2}`;
+      list.push({ key, mode, country, st: cards[key] });
+    });
+  });
+  return list;
+};
+
+const buildRound = (cands, length) => {
+  const now = Date.now();
+  const due = cands
+    .filter((c) => c.st && c.st.due <= now)
+    .sort((a, b) => a.st.box - b.st.box || a.st.due - b.st.due);
+  const fresh = shuffle(cands.filter((c) => !c.st));
+  const later = cands.filter((c) => c.st && c.st.due > now).sort((a, b) => a.st.due - b.st.due);
+
+  const picked = [];
+  const usedCountries = new Set();
+  const add = (list, max) => {
+    let left = max;
+    for (const c of list) {
+      if (picked.length >= length || left <= 0) break;
+      if (usedCountries.has(c.country.iso2)) continue;
+      picked.push(c);
+      usedCountries.add(c.country.iso2);
+      left--;
+    }
+  };
+
+  add(due, length); // 1. Fällige Wiederholungen
+  add(fresh, MAX_NEW_PER_ROUND); // 2. Ein paar neue Länder
+  add(later, length); // 3. Auffüllen mit bald Fälligem
+  add(fresh, length); // 4. Notfalls mehr Neue
+  return shuffle(picked);
+};
+
+const buildWeakRound = (cands, length) =>
+  shuffle(
+    cands
+      .filter((c) => c.st && c.st.box <= 1)
+      .sort((a, b) => b.st.wrong - a.st.wrong)
+      .slice(0, length)
+  );
+
+const makeQuestion = (card, cards) => {
+  const { country, mode } = card;
+  const sameContinent = countries.filter(
+    (c) => c.iso2 !== country.iso2 && c.continent === country.continent
+  );
+  const others = countries.filter(
+    (c) => c.iso2 !== country.iso2 && c.continent !== country.continent
+  );
+  const pool = [...shuffle(sameContinent), ...shuffle(others)];
+
+  const wrong = [];
+  for (const c of pool) {
+    if (wrong.length >= 3) break;
+    if (mode === 'capital' && c.capital === country.capital) continue;
+    wrong.push(c);
+  }
+  const label = (c) => (mode === 'capital' ? c.capital : c.name);
+  const options = shuffle([country, ...wrong]).map((c) => ({ iso2: c.iso2, label: label(c) }));
+  return { card, options, isNew: !cards[card.key] };
+};
+
+// ------------------------------------------------------------------
+// Bausteine
+// ------------------------------------------------------------------
+
+function CountryMap({ world, country }) {
+  if (!world) return <div className="map-box placeholder">Karte lädt …</div>;
+  if (world.error) return <div className="map-box placeholder">Karte konnte nicht geladen werden.</div>;
+  const feat = findFeature(world, country);
+  if (!feat) return <div className="map-box placeholder">Für dieses Land gibt es keine Kartenform.</div>;
+
+  const f = focusFor(world, country, feat);
+  const isTarget = (geo) =>
+    feat.id != null ? geo.id === feat.id : geo.properties?.name === feat.properties?.name;
+
+  return (
+    <div className="map-box">
+      <ComposableMap
+        key={country.iso2}
+        projection="geoEqualEarth"
+        width={800}
+        height={460}
+        projectionConfig={{ rotate: [-f.lon, 0, 0], center: [0, f.lat], scale: 155 * f.zoom }}
+        style={{ width: '100%', height: 'auto', display: 'block' }}
+      >
+        <Geographies geography={world.topo}>
+          {({ geographies }) =>
+            [...geographies]
+              .sort((a, b) => (isTarget(a) ? 1 : 0) - (isTarget(b) ? 1 : 0)) // Zielland zuletzt = obenauf
+              .map((geo) => {
+                const t = isTarget(geo);
+                const fill = t ? COLORS.target : COLORS.land;
+                return (
+                  <Geography
+                    key={geo.rsmKey}
+                    geography={geo}
+                    stroke={COLORS.landStroke}
+                    strokeWidth={0.6}
+                    style={{
+                      default: { fill, outline: 'none' },
+                      hover: { fill, outline: 'none' },
+                      pressed: { fill, outline: 'none' },
+                    }}
+                  />
+                );
+              })
+          }
+        </Geographies>
+        {f.small && (
+          <Marker coordinates={[f.lon, f.lat]}>
+            <circle r={16} fill="none" stroke={COLORS.target} strokeWidth={3} />
+            <circle r={4} fill={COLORS.target} />
+          </Marker>
+        )}
+      </ComposableMap>
+    </div>
+  );
+}
+
+function InfoCard({ country }) {
+  return (
+    <div className="info">
+      <img src={country.flag} alt={`Flagge von ${country.name}`} className="info-flag" />
+      <div>
+        <div className="info-name">{country.name}</div>
+        <div className="info-capital">
+          Hauptstadt: <b>{country.capital}</b>
+        </div>
+        <div className="info-sub">{country.continent}</div>
+        {country.note && <div className="info-note">💡 {country.note}</div>}
+      </div>
+    </div>
+  );
+}
+
+function Chips({ value, options, onChange }) {
+  return (
+    <div className="chips">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          className={`chip ${value === o.value ? 'active' : ''}`}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const MODE_OPTIONS = [
+  { value: 'mix', label: '🔀 Mix' },
+  ...MODE_KEYS.map((k) => ({ value: k, label: `${MODES[k].icon} ${MODES[k].label}` })),
 ];
+const REGION_OPTIONS = [{ value: 'Alle', label: 'Alle' }, ...CONTINENTS.map((c) => ({ value: c, label: c }))];
+const LENGTH_OPTIONS = [5, 10, 20].map((n) => ({ value: n, label: `${n} Fragen` }));
 
-export const CONTINENTS = ["Europa", "Asien", "Afrika", "Nordamerika", "Südamerika", "Ozeanien"];
+// ------------------------------------------------------------------
+// Startseite
+// ------------------------------------------------------------------
 
-const countries = RAW.map(([iso2, numeric, name, capital, continent, note]) => ({
-  iso2,
-  numeric,
-  name,
-  capital,
-  continent,
-  note: note || null,
-  flag: `https://flagcdn.com/w320/${iso2.toLowerCase()}.png`,
-}));
+function Home({ data, world, setSettings, onStart, onProgress }) {
+  const { settings, stats, cards } = data;
+  const cands = useMemo(() => getCandidates(settings, world, cards), [settings, world, cards]);
+  const now = Date.now();
+  const dueCount = cands.filter((c) => c.st && c.st.due <= now).length;
+  const newCount = cands.filter((c) => !c.st).length;
+  const weakCount = cands.filter((c) => c.st && c.st.box <= 1).length;
+  const masteredHere = cands.filter((c) => c.st && c.st.box >= MASTERED_BOX).length;
 
-export default countries;
+  const allCands = useMemo(
+    () => getCandidates({ mode: 'mix', region: 'Alle' }, world, cards),
+    [world, cards]
+  );
+  const masteredAll = allCands.filter((c) => c.st && c.st.box >= MASTERED_BOX).length;
+
+  const today = stats.day === dayKey() ? stats.dayAnswered : 0;
+  const needsMap = settings.mode === 'map';
+  const mapLoading = needsMap && !geoReady(world);
+
+  return (
+    <div className="screen">
+      <header className="hero">
+        <h1>🌍 Geo-Lern-App</h1>
+        <div className="stats">
+          <div className="stat">
+            <span className="stat-num">🔥 {currentStreak(stats)}</span>
+            <span className="stat-label">Tage am Stück</span>
+          </div>
+          <div className="stat">
+            <span className="stat-num">
+              {today}/{DAILY_GOAL}
+            </span>
+            <span className="stat-label">Heute</span>
+          </div>
+          <div className="stat">
+            <span className="stat-num">
+              {Math.round((masteredAll / Math.max(allCands.length, 1)) * 100)} %
+            </span>
+            <span className="stat-label">gemeistert</span>
+          </div>
+        </div>
+        <div className="bar">
+          <div style={{ width: `${Math.min(100, (today / DAILY_GOAL) * 100)}%` }} />
+        </div>
+      </header>
+
+      <section className="panel">
+        <h3>Was möchtest du üben?</h3>
+        <Chips value={settings.mode} options={MODE_OPTIONS} onChange={(mode) => setSettings({ mode })} />
+        <h3>Region</h3>
+        <Chips value={settings.region} options={REGION_OPTIONS} onChange={(region) => setSettings({ region })} />
+        <h3>Rundenlänge</h3>
+        <Chips value={settings.length} options={LENGTH_OPTIONS} onChange={(length) => setSettings({ length })} />
+      </section>
+
+      <button className="primary big" disabled={mapLoading || cands.length === 0} onClick={() => onStart('normal')}>
+        {mapLoading ? 'Karte lädt …' : `▶ Runde starten`}
+      </button>
+      <p className="hint">
+        {dueCount} fällig · {newCount} neu · {masteredHere} von {cands.length} gemeistert
+      </p>
+
+      {weakCount > 0 && (
+        <button className="secondary" onClick={() => onStart('weak')}>
+          🎯 Schwächen üben ({weakCount})
+        </button>
+      )}
+      <button className="secondary" onClick={onProgress}>
+        📊 Fortschritt & Lexikon
+      </button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------
+// Quiz
+// ------------------------------------------------------------------
+
+function Quiz({ initialQueue, world, cards, onAnswer, onDone }) {
+  const [queue, setQueue] = useState(initialQueue);
+  const [idx, setIdx] = useState(0);
+  const [q, setQ] = useState(() => makeQuestion(initialQueue[0], cards));
+  const [picked, setPicked] = useState(null);
+  const results = useRef([]);
+  const requeued = useRef(new Set());
+  const timer = useRef(null);
+
+  const { country, mode } = q.card;
+  const isCorrect = picked === country.iso2;
+
+  const next = () => {
+    clearTimeout(timer.current);
+    const ni = idx + 1;
+    if (ni >= queue.length) {
+      onDone(results.current);
+      return;
+    }
+    setIdx(ni);
+    setQ(makeQuestion(queue[ni], cards));
+    setPicked(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const pick = (opt) => {
+    if (picked) return;
+    const correct = opt.iso2 === country.iso2;
+    setPicked(opt.iso2);
+    onAnswer(q.card, correct);
+    results.current.push({ card: q.card, correct, repeat: requeued.current.has(q.card.key) });
+
+    if (correct) {
+      timer.current = setTimeout(() => nextRef.current(), 1300);
+    } else {
+      navigator.vibrate?.(80);
+      // Falsche Antwort kommt in dieser Runde nochmal (ein paar Fragen später)
+      if (!requeued.current.has(q.card.key)) {
+        requeued.current.add(q.card.key);
+        setQueue((old) => {
+          const copy = [...old];
+          copy.splice(Math.min(idx + 4, copy.length), 0, q.card);
+          return copy;
+        });
+      }
+    }
+  };
+
+  // Immer die aktuellste Version für Timer & Tastatur
+  const nextRef = useRef(next);
+  const pickRef = useRef(pick);
+  nextRef.current = next;
+  pickRef.current = pick;
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  // Tastatur (Desktop): 1–4 antworten, Enter/Leertaste = weiter
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!picked && ['1', '2', '3', '4'].includes(e.key)) {
+        const opt = q.options[Number(e.key) - 1];
+        if (opt) pickRef.current(opt);
+      } else if (picked && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        nextRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [picked, q]);
+
+  const progress = ((idx + (picked ? 1 : 0)) / queue.length) * 100;
+
+  return (
+    <div className="screen quiz">
+      <div className="topbar">
+        <button className="icon-btn" onClick={() => onDone(results.current)} aria-label="Runde beenden">
+          ✕
+        </button>
+        <div className="bar">
+          <div style={{ width: `${progress}%` }} />
+        </div>
+        <span className="counter">
+          {idx + 1}/{queue.length}
+        </span>
+      </div>
+
+      <div className="qcard">
+        <div className="tags">
+          <span className="tag">
+            {MODES[mode].icon} {MODES[mode].label}
+          </span>
+          <span className="tag">{country.continent}</span>
+          {q.isNew && <span className="tag new">Neu</span>}
+        </div>
+
+        {mode === 'capital' && (
+          <>
+            <h2>
+              Was ist die Hauptstadt von <span className="accent">{country.name}</span>?
+            </h2>
+            <CountryMap world={world} country={country} />
+          </>
+        )}
+        {mode === 'flag' && (
+          <>
+            <h2>Zu welchem Land gehört diese Flagge?</h2>
+            <img src={country.flag} alt="Gesuchte Flagge" className="big-flag" />
+          </>
+        )}
+        {mode === 'map' && (
+          <>
+            <h2>Welches Land ist markiert?</h2>
+            <CountryMap world={world} country={country} />
+          </>
+        )}
+      </div>
+
+      <div className="options">
+        {q.options.map((opt, i) => {
+          let cls = 'opt';
+          if (picked) {
+            if (opt.iso2 === country.iso2) cls += ' correct';
+            else if (opt.iso2 === picked) cls += ' wrong';
+            else cls += ' dim';
+          }
+          return (
+            <button key={opt.iso2} className={cls} onClick={() => pick(opt)} disabled={!!picked}>
+              <span className="opt-num">{i + 1}</span>
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {picked && (
+        <div className={`feedback ${isCorrect ? 'ok' : 'bad'}`}>
+          <div className="feedback-title">{isCorrect ? '🎉 Richtig!' : '❌ Leider falsch'}</div>
+          <InfoCard country={country} />
+          {mode === 'flag' && <CountryMap world={world} country={country} />}
+          {!isCorrect && <p className="hint">Diese Frage kommt in der Runde gleich nochmal.</p>}
+          <button className="primary" onClick={next}>
+            Weiter →
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------
+// Ergebnis
+// ------------------------------------------------------------------
+
+function Result({ results, onAgain, onHome }) {
+  const first = results.filter((r) => !r.repeat);
+  const right = first.filter((r) => r.correct).length;
+  const total = first.length;
+  const pct = total ? Math.round((right / total) * 100) : 0;
+  const mistakes = [];
+  const seen = new Set();
+  first.forEach((r) => {
+    if (!r.correct && !seen.has(r.card.key)) {
+      seen.add(r.card.key);
+      mistakes.push(r.card);
+    }
+  });
+
+  const msg =
+    total === 0
+      ? 'Keine Fragen beantwortet.'
+      : pct === 100
+        ? 'Perfekte Runde! 🏆'
+        : pct >= 70
+          ? 'Stark! Weiter so 💪'
+          : 'Dranbleiben – Wiederholung macht den Meister 🌱';
+
+  return (
+    <div className="screen">
+      <header className="hero center">
+        <div className="result-num">
+          {right}/{total}
+        </div>
+        <p>{msg}</p>
+      </header>
+
+      {mistakes.length > 0 && (
+        <section className="panel">
+          <h3>Das schauen wir uns nochmal an</h3>
+          {mistakes.map((card) => (
+            <div key={card.key} className="mistake">
+              <span className="tag">{MODES[card.mode].icon}</span>
+              <InfoCard country={card.country} />
+            </div>
+          ))}
+        </section>
+      )}
+
+      <button className="primary big" onClick={onAgain}>
+        ▶ Nächste Runde
+      </button>
+      <button className="secondary" onClick={onHome}>
+        Zur Startseite
+      </button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------
+// Fortschritt & Lexikon
+// ------------------------------------------------------------------
+
+function Progress({ data, world, onBack, onReset }) {
+  const [region, setRegion] = useState('Alle');
+  const [search, setSearch] = useState('');
+  const [detail, setDetail] = useState(null);
+  const { cards } = data;
+
+  const list = countries
+    .filter((c) => region === 'Alle' || c.continent === region)
+    .filter((c) => {
+      const s = search.trim().toLowerCase();
+      return !s || c.name.toLowerCase().includes(s) || c.capital.toLowerCase().includes(s);
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+
+  const regionCountries = countries.filter((c) => region === 'Alle' || c.continent === region);
+  const modeStats = MODE_KEYS.map((mode) => {
+    const relevant = regionCountries.filter((c) => mode !== 'map' || findFeature(world, c) || !geoReady(world));
+    const mastered = relevant.filter((c) => (cards[`${mode}:${c.iso2}`]?.box ?? -1) >= MASTERED_BOX).length;
+    return { mode, mastered, total: relevant.length };
+  });
+
+  return (
+    <div className="screen">
+      <div className="topbar">
+        <button className="icon-btn" onClick={onBack} aria-label="Zurück">
+          ←
+        </button>
+        <h2 className="topbar-title">Fortschritt & Lexikon</h2>
+      </div>
+
+      <Chips value={region} options={REGION_OPTIONS} onChange={setRegion} />
+
+      <section className="panel">
+        {modeStats.map((s) => (
+          <div key={s.mode} className="mode-stat">
+            <div className="mode-stat-head">
+              <span>
+                {MODES[s.mode].icon} {MODES[s.mode].label}
+              </span>
+              <span>
+                {s.mastered}/{s.total}
+              </span>
+            </div>
+            <div className="bar">
+              <div style={{ width: `${(s.mastered / Math.max(s.total, 1)) * 100}%` }} />
+            </div>
+          </div>
+        ))}
+        <div className="legend">
+          <span>
+            <i className="dot good" /> sitzt
+          </span>
+          <span>
+            <i className="dot mid" /> wird
+          </span>
+          <span>
+            <i className="dot bad" /> üben
+          </span>
+          <span>
+            <i className="dot none" /> neu
+          </span>
+        </div>
+      </section>
+
+      <input
+        className="search"
+        placeholder="Land oder Hauptstadt suchen …"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+
+      <div className="country-list">
+        {list.map((c) => (
+          <button key={c.iso2} className="country-row" onClick={() => setDetail(c)}>
+            <img src={c.flag} alt="" loading="lazy" />
+            <span className="row-text">
+              <b>{c.name}</b>
+              <small>{c.capital}</small>
+            </span>
+            <span className="dots">
+              {MODE_KEYS.map((m) => (
+                <i key={m} className={`dot ${boxClass(cards[`${m}:${c.iso2}`])}`} title={MODES[m].label} />
+              ))}
+            </span>
+          </button>
+        ))}
+        {list.length === 0 && <p className="hint">Nichts gefunden.</p>}
+      </div>
+
+      <button className="link-btn" onClick={onReset}>
+        Fortschritt zurücksetzen
+      </button>
+
+      {detail && (
+        <div className="overlay" onClick={() => setDetail(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <InfoCard country={detail} />
+            <CountryMap world={world} country={detail} />
+            <button className="primary" onClick={() => setDetail(null)}>
+              Schließen
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------
+// App
+// ------------------------------------------------------------------
+
+export default function App() {
+  const [data, setData] = useState(loadData);
+  const [screen, setScreen] = useState('home'); // home | quiz | result | progress
+  const [queue, setQueue] = useState([]);
+  const [lastType, setLastType] = useState('normal');
+  const [results, setResults] = useState([]);
+  const [roundId, setRoundId] = useState(0);
+  const world = useWorld();
+
+  useEffect(() => saveData(data), [data]);
+
+  const setSettings = (patch) => setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+
+  const start = (type) => {
+    const cands = getCandidates(data.settings, world, data.cards);
+    const length = data.settings.length;
+    let q = type === 'weak' ? buildWeakRound(cands, length) : [];
+    if (q.length === 0) {
+      type = 'normal'; // keine Schwächen mehr? Dann normale Runde
+      q = buildRound(cands, length);
+    }
+    if (q.length === 0) return;
+    // Flaggen vorladen, damit's auch bei wackeligem Netz flüssig läuft
+    q.forEach((c) => {
+      const img = new Image();
+      img.src = c.country.flag;
+    });
+    setLastType(type);
+    setQueue(q);
+    setRoundId((n) => n + 1);
+    setScreen('quiz');
+  };
+
+  const onAnswer = (card, correct) => {
+    setData((d) => {
+      const now = Date.now();
+      const prev = d.cards[card.key];
+      const box = correct ? (prev ? Math.min(prev.box + 1, 5) : 2) : 0;
+      const st = {
+        box,
+        due: now + INTERVALS[box] * DAY,
+        seen: (prev?.seen || 0) + 1,
+        right: (prev?.right || 0) + (correct ? 1 : 0),
+        wrong: (prev?.wrong || 0) + (correct ? 0 : 1),
+      };
+      const stats = { ...d.stats };
+      const today = dayKey();
+      if (stats.day !== today) {
+        stats.streak = stats.day === dayKey(-1) ? stats.streak + 1 : 1;
+        stats.day = today;
+        stats.dayAnswered = 0;
+        stats.dayCorrect = 0;
+      }
+      stats.dayAnswered += 1;
+      if (correct) stats.dayCorrect += 1;
+      return { ...d, cards: { ...d.cards, [card.key]: st }, stats };
+    });
+  };
+
+  const reset = () => {
+    if (window.confirm('Wirklich den gesamten Lernfortschritt löschen?')) {
+      setData((d) => ({ ...DEFAULT_DATA, settings: d.settings }));
+    }
+  };
+
+  return (
+    <div className="app">
+      <style>{CSS}</style>
+      {screen === 'home' && (
+        <Home
+          data={data}
+          world={world}
+          setSettings={setSettings}
+          onStart={start}
+          onProgress={() => setScreen('progress')}
+        />
+      )}
+      {screen === 'quiz' && (
+        <Quiz
+          key={roundId}
+          initialQueue={queue}
+          world={world}
+          cards={data.cards}
+          onAnswer={onAnswer}
+          onDone={(r) => {
+            setResults(r);
+            setScreen(r.length ? 'result' : 'home');
+          }}
+        />
+      )}
+      {screen === 'result' && (
+        <Result results={results} onAgain={() => start(lastType)} onHome={() => setScreen('home')} />
+      )}
+      {screen === 'progress' && (
+        <Progress data={data} world={world} onBack={() => setScreen('home')} onReset={reset} />
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------
+// Styles (mobil zuerst)
+// ------------------------------------------------------------------
+
+const CSS = `
+* { box-sizing: border-box; }
+body { margin: 0; background: #F3F5F9; }
+.app {
+  --navy: #1F2A44; --accent: #FF5722; --green: #2E9E5B; --red: #D64545;
+  --amber: #E8A317; --muted: #6B7385; --card: #FFFFFF; --line: #E3E7EF;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--navy); max-width: 560px; margin: 0 auto; min-height: 100dvh;
+  padding: 16px 16px 40px; -webkit-tap-highlight-color: transparent;
+}
+.screen { display: flex; flex-direction: column; gap: 14px; }
+h1 { margin: 0 0 12px; font-size: 26px; }
+h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+h3 { margin: 14px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+h3:first-child { margin-top: 0; }
+.accent { color: var(--accent); }
+
+.hero { background: var(--navy); color: #fff; border-radius: 18px; padding: 18px; }
+.hero.center { text-align: center; }
+.hero p { margin: 6px 0 0; opacity: .9; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.stat { background: rgba(255,255,255,.1); border-radius: 12px; padding: 10px 6px; text-align: center; }
+.stat-num { display: block; font-size: 20px; font-weight: 700; }
+.stat-label { font-size: 12px; opacity: .8; }
+.result-num { font-size: 48px; font-weight: 800; }
+
+.bar { flex: 1; height: 8px; border-radius: 99px; background: rgba(127,140,160,.25); overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+
+.panel { background: var(--card); border-radius: 18px; padding: 16px; border: 1px solid var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: #fff; color: var(--navy); border-radius: 99px; padding: 8px 14px; font-size: 15px; cursor: pointer; }
+.chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+button { font: inherit; }
+.primary, .secondary { border: none; border-radius: 14px; padding: 15px; font-size: 17px; font-weight: 700; cursor: pointer; }
+.primary { background: var(--accent); color: #fff; }
+.primary:disabled { opacity: .5; cursor: default; }
+.primary.big { font-size: 19px; padding: 18px; }
+.secondary { background: #fff; color: var(--navy); border: 1px solid var(--line); }
+.link-btn { background: none; border: none; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 10px; }
+.hint { margin: -6px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+.feedback .hint { margin: 0; }
+
+.topbar { display: flex; align-items: center; gap: 12px; }
+.topbar-title { font-size: 18px; }
+.icon-btn { width: 40px; height: 40px; flex: none; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 18px; cursor: pointer; color: var(--navy); }
+.counter { font-weight: 700; color: var(--muted); min-width: 44px; text-align: right; }
+
+.qcard { background: var(--card); border-radius: 18px; padding: 16px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 12px; font-weight: 600; background: #EEF1F6; color: var(--muted); border-radius: 99px; padding: 4px 10px; }
+.tag.new { background: #FFE9E1; color: var(--accent); }
+.big-flag { width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; }
+
+.map-box { background: #DCEFF7; border-radius: 12px; overflow: hidden; }
+.map-box.placeholder { padding: 40px 16px; text-align: center; color: var(--muted); font-size: 14px; }
+
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt { position: relative; min-height: 64px; padding: 12px 10px 12px 30px; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--navy); font-size: 16px; font-weight: 600; cursor: pointer; text-align: left; line-height: 1.25; transition: transform .1s; }
+.opt:active:not(:disabled) { transform: scale(.97); }
+.opt-num { position: absolute; left: 10px; top: 10px; font-size: 11px; color: var(--muted); }
+.opt.correct { background: var(--green); border-color: var(--green); color: #fff; }
+.opt.correct .opt-num, .opt.wrong .opt-num { color: rgba(255,255,255,.8); }
+.opt.wrong { background: var(--red); border-color: var(--red); color: #fff; }
+.opt.dim { opacity: .45; }
+.opt:disabled { cursor: default; }
+
+.feedback { border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; border: 2px solid; background: #fff; animation: pop .2s ease-out; }
+.feedback.ok { border-color: var(--green); }
+.feedback.bad { border-color: var(--red); }
+.feedback-title { font-size: 20px; font-weight: 800; }
+@keyframes pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.info { display: flex; gap: 12px; align-items: flex-start; }
+.info-flag { width: 72px; flex: none; border-radius: 4px; border: 1px solid var(--line); }
+.info-name { font-weight: 800; font-size: 17px; }
+.info-capital { margin-top: 2px; }
+.info-sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.info-note { margin-top: 6px; font-size: 14px; background: #FFF6E0; border-radius: 8px; padding: 6px 8px; }
+
+.mistake { display: flex; gap: 8px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.mistake:first-of-type { border-top: none; }
+
+.mode-stat { margin-bottom: 12px; }
+.mode-stat-head { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+.search { width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line); font-size: 16px; }
+.country-list { display: flex; flex-direction: column; background: #fff; border-radius: 18px; border: 1px solid var(--line); overflow: hidden; }
+.country-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: none; border: none; border-top: 1px solid var(--line); cursor: pointer; text-align: left; color: var(--navy); }
+.country-row:first-child { border-top: none; }
+.country-row img { width: 36px; border-radius: 3px; border: 1px solid var(--line); }
+.row-text { flex: 1; display: flex; flex-direction: column; }
+.row-text small { color: var(--muted); }
+.dots { display: flex; gap: 4px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.dot.good { background: var(--green); }
+.dot.mid { background: var(--amber); }
+.dot.bad { background: var(--red); }
+.dot.none { background: transparent; border: 1.5px solid #B9C0CE; }
+
+.overlay { position: fixed; inset: 0; background: rgba(15,20,35,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+.modal { background: #fff; width: 100%; max-width: 560px; border-radius: 20px 20px 0 0; padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 14px; animation: pop .2s ease-out; }
+
+@media (min-width: 600px) {
+  .app { padding-top: 32px; }
+  .overlay { align-items: center; }
+  .modal { border-radius: 20px; }
+}
+`;
