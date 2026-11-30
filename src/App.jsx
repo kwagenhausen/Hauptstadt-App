@@ -22,10 +22,57 @@ const DAILY_GOAL = 20;
 
 const MODES = {
   capital: { label: 'Hauptstädte', icon: '🏛️' },
+  reverse: { label: 'Hauptstadt → Land', icon: '🔁' },
   flag: { label: 'Flaggen', icon: '🚩' },
   map: { label: 'Karte', icon: '🗺️' },
 };
 const MODE_KEYS = Object.keys(MODES);
+
+const ANSWER_STYLES = [
+  { value: 'choice', label: '👆 Auswählen' },
+  { value: 'type', label: '⌨️ Eintippen' },
+  { value: 'auto', label: '✨ Automatisch' },
+];
+// "Automatisch": neue/wackelige Karten = Auswählen, ab diesem Fach = Eintippen
+const AUTO_TYPE_FROM_BOX = 2;
+
+// Alternative Schreibweisen, die beim Eintippen auch als richtig gelten
+const ALT_NAMES = {
+  US: ['USA', 'Vereinigte Staaten von Amerika', 'Amerika'],
+  GB: ['Großbritannien', 'UK'],
+  CZ: ['Tschechische Republik'],
+  CI: ['Côte d’Ivoire'],
+  BY: ['Weißrussland'],
+  MD: ['Moldawien', 'Republik Moldau'],
+  MK: ['Mazedonien'],
+  SZ: ['Swasiland'],
+  TL: ['Timor-Leste'],
+  MM: ['Burma', 'Birma'],
+  CD: ['DR Kongo', 'Kongo-Kinshasa'],
+  CG: ['Kongo', 'Kongo-Brazzaville'],
+  NL: ['Holland'],
+  AE: ['VAE', 'Emirate'],
+  CV: ['Kapverden', 'Cabo Verde'],
+  FJ: ['Fiji'],
+  VA: ['Vatikan'],
+  CF: ['ZAR'],
+  BA: ['Bosnien'],
+  TR: ['Türkiye'],
+  SB: ['Salomoninseln'],
+  RU: ['Russische Föderation'],
+  SA: ['Saudiarabien'],
+  DO: ['Dom. Rep.'],
+};
+const ALT_CAPITALS = {
+  UA: ['Kiew'], MD: ['Kischinau'], MN: ['Ulan-Bator'], CN: ['Beijing'], JP: ['Tokyo'],
+  IN: ['Delhi', 'New Delhi'], KW: ['Kuwait'], GT: ['Guatemala'], MX: ['Mexico City'],
+  PA: ['Panama'], US: ['Washington'], CL: ['Santiago'], CM: ['Yaoundé'], TD: ['Ndjamena'],
+  GE: ['Tbilisi'], AM: ['Eriwan', 'Yerevan'], SA: ['Riyadh'], OM: ['Muscat'], YE: ['Sana’a'],
+  ET: ['Addis Ababa'], SO: ['Mogadishu'], SD: ['Khartoum'], LY: ['Tripoli'], DZ: ['Algiers'],
+  GR: ['Athens'], BE: ['Brussel', 'Bruxelles'], DK: ['København'], CZ: ['Praha'], PL: ['Warszawa'],
+  PT: ['Lisboa'], RS: ['Beograd'], TW: ['Taipei'], KP: ['Pyongyang'], NP: ['Katmandu'],
+  MM: ['Naypyitaw', 'Nay Pyi Taw'], LK: ['Kotte'], KI: ['Tarawa', 'Süd-Tarawa'], VA: ['Vatikan'],
+};
 
 const COLORS = {
   land: '#D5DAE3',
@@ -57,7 +104,7 @@ const dayKey = (offset = 0) => {
 const DEFAULT_DATA = {
   cards: {}, // "capital:DE" -> { box, due, seen, right, wrong }
   stats: { day: null, streak: 0, dayAnswered: 0, dayCorrect: 0 },
-  settings: { mode: 'mix', region: 'Alle', length: 10 },
+  settings: { mode: 'mix', region: 'Alle', length: 10, answer: 'choice' },
 };
 
 const loadData = () => {
@@ -82,6 +129,59 @@ const saveData = (data) => {
     /* Speicher voll oder gesperrt – dann eben ohne Speichern */
   }
 };
+
+// ---- Eintippen: Vergleich ohne Groß/Klein, Akzente, Leer- & Sonderzeichen ----
+const isLetter = (ch) => /\p{L}/u.test(ch) && !/\p{Lm}/u.test(ch);
+
+const norm = (s) =>
+  s
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/&/g, 'und')
+    .replace(/\b(saint|sankt)\b/g, 'st')
+    .replace(/[^\p{L}]|\p{Lm}/gu, '');
+
+const levenshtein = (a, b) => {
+  const dp = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = dp[j];
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return dp[b.length];
+};
+
+const answerOf = (card) => (card.mode === 'capital' ? card.country.capital : card.country.name);
+const altsOf = (card) =>
+  (card.mode === 'capital' ? ALT_CAPITALS : ALT_NAMES)[card.country.iso2] || [];
+
+// Ergebnis: 'exact' | 'close' (kleiner Tippfehler) | 'wrong'
+const checkTyped = (input, target, alts, prefix) => {
+  const n = norm(input);
+  if (!n) return 'wrong';
+  const tries = [n];
+  if (prefix && !n.startsWith(prefix)) tries.push(prefix + n); // nur der Rest wurde getippt
+  let best = 'wrong';
+  for (const cand of [target, ...alts]) {
+    const c = norm(cand);
+    const tolerance = c.length >= 9 ? 2 : c.length >= 5 ? 1 : 0;
+    for (const t of tries) {
+      if (t === c) return 'exact';
+      if (levenshtein(t, c) <= tolerance) best = 'close';
+    }
+  }
+  return best;
+};
+
+// Stadtstaaten wie Monaco oder Kuwait-Stadt verraten sich bei "Hauptstadt → Land" selbst
+const isGiveaway = (c) =>
+  norm(c.capital).includes(norm(c.name).slice(0, 5)) || norm(c.name).includes(norm(c.capital));
 
 const currentStreak = (stats) =>
   stats.day === dayKey() || stats.day === dayKey(-1) ? stats.streak : 0;
@@ -167,6 +267,7 @@ const getCandidates = (settings, world, cards) => {
     if (settings.region !== 'Alle' && country.continent !== settings.region) return;
     modes.forEach((mode) => {
       if (mode === 'map' && !findFeature(world, country)) return;
+      if (mode === 'reverse' && isGiveaway(country)) return;
       const key = `${mode}:${country.iso2}`;
       list.push({ key, mode, country, st: cards[key] });
     });
@@ -383,6 +484,11 @@ function Home({ data, world, setSettings, onStart, onProgress }) {
         <Chips value={settings.mode} options={MODE_OPTIONS} onChange={(mode) => setSettings({ mode })} />
         <h3>Region</h3>
         <Chips value={settings.region} options={REGION_OPTIONS} onChange={(region) => setSettings({ region })} />
+        <h3>Antworten</h3>
+        <Chips value={settings.answer} options={ANSWER_STYLES} onChange={(answer) => setSettings({ answer })} />
+        {settings.answer === 'auto' && (
+          <p className="chip-hint">Neue Länder per Auswahl – sobald sie sitzen, musst du sie eintippen.</p>
+        )}
         <h3>Rundenlänge</h3>
         <Chips value={settings.length} options={LENGTH_OPTIONS} onChange={(length) => setSettings({ length })} />
       </section>
@@ -410,20 +516,119 @@ function Home({ data, world, setSettings, onStart, onProgress }) {
 // Quiz
 // ------------------------------------------------------------------
 
+function TypeAnswer({ card, answered, onSubmit }) {
+  const target = answerOf(card);
+  const letters = useMemo(() => [...target].filter(isLetter), [target]);
+  const baseHint = Math.max(1, Math.min(4, Math.round(letters.length * 0.3)));
+  const [extra, setExtra] = useState(0);
+  const [value, setValue] = useState('');
+  const inputRef = useRef(null);
+  const given = Math.min(baseHint + extra, letters.length - 1);
+  const prefix = norm(letters.slice(0, given).join(''));
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  // Getippte Buchstaben in die Kästchen einsortieren
+  const raw = [...value].filter(isLetter);
+  const typedFull = raw.length >= given && norm(raw.join('')).startsWith(prefix);
+  const filled = typedFull ? raw : [...letters.slice(0, given), ...raw];
+
+  const submit = (e) => {
+    e?.preventDefault();
+    if (answered) return;
+    const status = checkTyped(value, target, altsOf(card), prefix);
+    onSubmit({ status, typed: value.trim(), assisted: extra > 0 });
+  };
+
+  let li = 0;
+  const words = target.split(' ');
+  return (
+    <form className="type-answer" onSubmit={submit}>
+      <div className="slots" aria-label={`${letters.length} Buchstaben`}>
+        {words.map((word, wi) => (
+          <span key={wi} className="slot-word">
+            {[...word].map((ch, ci) => {
+              if (!isLetter(ch)) {
+                return (
+                  <span key={ci} className="slot-sep">
+                    {ch}
+                  </span>
+                );
+              }
+              const i = li++;
+              let cls = 'slot';
+              let shown = '';
+              if (i < given) {
+                cls += ' given';
+                shown = letters[i];
+              } else if (answered) {
+                cls += answered.correct ? ' right' : ' reveal';
+                shown = letters[i];
+              } else if (filled[i]) {
+                cls += ' typed';
+                shown = filled[i];
+              }
+              return (
+                <span key={ci} className={cls}>
+                  {shown}
+                </span>
+              );
+            })}
+          </span>
+        ))}
+      </div>
+      <div className="slot-count">{letters.length} Buchstaben</div>
+
+      <input
+        ref={inputRef}
+        className="type-input"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        disabled={!!answered}
+        placeholder="Antwort eintippen …"
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="words"
+        spellCheck={false}
+        enterKeyHint="done"
+      />
+      {!answered && (
+        <div className="type-buttons">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setExtra((x) => x + 1)}
+            disabled={given >= letters.length - 1}
+          >
+            💡 Buchstabe
+          </button>
+          <button type="submit" className="primary">
+            {value.trim() ? 'Prüfen' : 'Weiß ich nicht'}
+          </button>
+        </div>
+      )}
+      {extra > 0 && !answered && (
+        <p className="hint">Mit Tipp richtig zählt als „noch üben“ – die Karte steigt dann nicht auf.</p>
+      )}
+    </form>
+  );
+}
+
 function Quiz({ initialQueue, world, cards, onAnswer, onDone }) {
   const [queue, setQueue] = useState(initialQueue);
   const [idx, setIdx] = useState(0);
   const [q, setQ] = useState(() => makeQuestion(initialQueue[0], cards));
-  const [picked, setPicked] = useState(null);
+  // answered: { correct, pickedIso?, status?, typed? }
+  const [answered, setAnswered] = useState(null);
   const results = useRef([]);
   const requeued = useRef(new Set());
-  const timer = useRef(null);
+  const feedbackRef = useRef(null);
 
-  const { country, mode } = q.card;
-  const isCorrect = picked === country.iso2;
+  const { country, mode, input } = q.card;
 
   const next = () => {
-    clearTimeout(timer.current);
     const ni = idx + 1;
     if (ni >= queue.length) {
       onDone(results.current);
@@ -431,20 +636,15 @@ function Quiz({ initialQueue, world, cards, onAnswer, onDone }) {
     }
     setIdx(ni);
     setQ(makeQuestion(queue[ni], cards));
-    setPicked(null);
+    setAnswered(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const pick = (opt) => {
-    if (picked) return;
-    const correct = opt.iso2 === country.iso2;
-    setPicked(opt.iso2);
-    onAnswer(q.card, correct);
+  const finish = (correct, info) => {
+    setAnswered({ correct, ...info });
+    onAnswer(q.card, correct, { assisted: !!info.assisted });
     results.current.push({ card: q.card, correct, repeat: requeued.current.has(q.card.key) });
-
-    if (correct) {
-      timer.current = setTimeout(() => nextRef.current(), 1300);
-    } else {
+    if (!correct) {
       navigator.vibrate?.(80);
       // Falsche Antwort kommt in dieser Runde nochmal (ein paar Fragen später)
       if (!requeued.current.has(q.card.key)) {
@@ -458,30 +658,44 @@ function Quiz({ initialQueue, world, cards, onAnswer, onDone }) {
     }
   };
 
-  // Immer die aktuellste Version für Timer & Tastatur
+  const pick = (opt) => {
+    if (answered) return;
+    finish(opt.iso2 === country.iso2, { pickedIso: opt.iso2 });
+  };
+
+  const submitTyped = ({ status, typed, assisted }) => {
+    if (answered) return;
+    finish(status !== 'wrong', { status, typed, assisted });
+  };
+
+  // Immer die aktuellste Version für die Tastatur
   const nextRef = useRef(next);
   const pickRef = useRef(pick);
   nextRef.current = next;
   pickRef.current = pick;
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (answered) feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [answered]);
 
   // Tastatur (Desktop): 1–4 antworten, Enter/Leertaste = weiter
   useEffect(() => {
     const onKey = (e) => {
-      if (!picked && ['1', '2', '3', '4'].includes(e.key)) {
+      if (e.target.tagName === 'INPUT') return;
+      if (!answered && input !== 'type' && ['1', '2', '3', '4'].includes(e.key)) {
         const opt = q.options[Number(e.key) - 1];
         if (opt) pickRef.current(opt);
-      } else if (picked && (e.key === 'Enter' || e.key === ' ')) {
+      } else if (answered && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         nextRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [picked, q]);
+  }, [answered, q, input]);
 
-  const progress = ((idx + (picked ? 1 : 0)) / queue.length) * 100;
+  const progress = ((idx + (answered ? 1 : 0)) / queue.length) * 100;
+  const correct = answered?.correct;
 
   return (
     <div className="screen quiz">
@@ -514,6 +728,11 @@ function Quiz({ initialQueue, world, cards, onAnswer, onDone }) {
             <CountryMap world={world} country={country} />
           </>
         )}
+        {mode === 'reverse' && (
+          <h2>
+            <span className="accent">{country.capital}</span> ist die Hauptstadt von …?
+          </h2>
+        )}
         {mode === 'flag' && (
           <>
             <h2>Zu welchem Land gehört diese Flagge?</h2>
@@ -528,29 +747,49 @@ function Quiz({ initialQueue, world, cards, onAnswer, onDone }) {
         )}
       </div>
 
-      <div className="options">
-        {q.options.map((opt, i) => {
-          let cls = 'opt';
-          if (picked) {
-            if (opt.iso2 === country.iso2) cls += ' correct';
-            else if (opt.iso2 === picked) cls += ' wrong';
-            else cls += ' dim';
-          }
-          return (
-            <button key={opt.iso2} className={cls} onClick={() => pick(opt)} disabled={!!picked}>
-              <span className="opt-num">{i + 1}</span>
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
+      {input === 'type' ? (
+        <TypeAnswer key={`${q.card.key}-${idx}`} card={q.card} answered={answered} onSubmit={submitTyped} />
+      ) : (
+        <div className="options">
+          {q.options.map((opt, i) => {
+            let cls = 'opt';
+            if (answered) {
+              if (opt.iso2 === country.iso2) cls += ' correct';
+              else if (opt.iso2 === answered.pickedIso) cls += ' wrong';
+              else cls += ' dim';
+            }
+            return (
+              <button key={opt.iso2} className={cls} onClick={() => pick(opt)} disabled={!!answered}>
+                <span className="opt-num">{i + 1}</span>
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      {picked && (
-        <div className={`feedback ${isCorrect ? 'ok' : 'bad'}`}>
-          <div className="feedback-title">{isCorrect ? '🎉 Richtig!' : '❌ Leider falsch'}</div>
+      {answered && (
+        <div ref={feedbackRef} className={`feedback ${correct ? 'ok' : 'bad'}`}>
+          <div className="feedback-title">
+            {!correct
+              ? '❌ Leider falsch'
+              : answered.status === 'close'
+                ? '👍 Fast perfekt – richtig gezählt!'
+                : '🎉 Richtig!'}
+          </div>
+          {answered.status === 'close' && (
+            <p className="typo">
+              Du: <s>{answered.typed}</s> · Richtig: <b>{answerOf(q.card)}</b>
+            </p>
+          )}
+          {answered.status === 'wrong' && answered.typed && (
+            <p className="typo">
+              Du: <s>{answered.typed}</s> · Richtig: <b>{answerOf(q.card)}</b>
+            </p>
+          )}
           <InfoCard country={country} />
-          {mode === 'flag' && <CountryMap world={world} country={country} />}
-          {!isCorrect && <p className="hint">Diese Frage kommt in der Runde gleich nochmal.</p>}
+          {(mode === 'flag' || mode === 'reverse') && <CountryMap world={world} country={country} />}
+          {!correct && <p className="hint">Diese Frage kommt in der Runde gleich nochmal.</p>}
           <button className="primary" onClick={next}>
             Weiter →
           </button>
@@ -638,7 +877,10 @@ function Progress({ data, world, onBack, onReset }) {
 
   const regionCountries = countries.filter((c) => region === 'Alle' || c.continent === region);
   const modeStats = MODE_KEYS.map((mode) => {
-    const relevant = regionCountries.filter((c) => mode !== 'map' || findFeature(world, c) || !geoReady(world));
+    const relevant = regionCountries.filter((c) => {
+      if (mode === 'reverse') return !isGiveaway(c);
+      return mode !== 'map' || findFeature(world, c) || !geoReady(world);
+    });
     const mastered = relevant.filter((c) => (cards[`${mode}:${c.iso2}`]?.box ?? -1) >= MASTERED_BOX).length;
     return { mode, mastered, total: relevant.length };
   });
@@ -756,6 +998,13 @@ export default function App() {
       q = buildRound(cands, length);
     }
     if (q.length === 0) return;
+    // Antwortart pro Frage festlegen
+    const style = data.settings.answer;
+    q = q.map((c) => ({
+      ...c,
+      input:
+        style === 'type' || (style === 'auto' && c.st && c.st.box >= AUTO_TYPE_FROM_BOX) ? 'type' : 'choice',
+    }));
     // Flaggen vorladen, damit's auch bei wackeligem Netz flüssig läuft
     q.forEach((c) => {
       const img = new Image();
@@ -767,11 +1016,14 @@ export default function App() {
     setScreen('quiz');
   };
 
-  const onAnswer = (card, correct) => {
+  const onAnswer = (card, correct, { assisted = false } = {}) => {
     setData((d) => {
       const now = Date.now();
       const prev = d.cards[card.key];
-      const box = correct ? (prev ? Math.min(prev.box + 1, 5) : 2) : 0;
+      let box;
+      if (!correct) box = 0;
+      else if (assisted) box = prev ? Math.max(prev.box, 1) : 1; // mit Tipp: kein Aufstieg
+      else box = prev ? Math.min(prev.box + 1, 5) : 2;
       const st = {
         box,
         due: now + INTERVALS[box] * DAY,
@@ -943,6 +1195,30 @@ button { font: inherit; }
 
 .overlay { position: fixed; inset: 0; background: rgba(15,20,35,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .modal { background: #fff; width: 100%; max-width: 560px; border-radius: 20px 20px 0 0; padding: 18px 16px 24px; display: flex; flex-direction: column; gap: 14px; animation: pop .2s ease-out; }
+
+.chip-hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+
+.type-answer { background: var(--card); border-radius: 18px; padding: 16px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
+.slot-word { display: inline-flex; gap: 3px; align-items: flex-end; }
+.slot { width: 26px; height: 34px; border-bottom: 3px solid #B9C0CE; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; text-transform: uppercase; }
+.slot.given { color: var(--accent); border-color: var(--accent); }
+.slot.typed { color: var(--navy); border-color: var(--navy); }
+.slot.right { color: var(--green); border-color: var(--green); }
+.slot.reveal { color: var(--red); border-color: var(--red); }
+.slot-sep { font-size: 20px; font-weight: 700; padding: 0 1px 4px; color: var(--muted); }
+.slot-count { text-align: center; font-size: 12px; color: var(--muted); margin-top: -4px; }
+.type-input { width: 100%; padding: 14px; font-size: 18px; border-radius: 12px; border: 2px solid var(--line); }
+.type-input:focus { outline: none; border-color: var(--navy); }
+.type-input:disabled { background: #F3F5F9; }
+.type-buttons { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.type-answer .hint { margin: 0; }
+.typo { margin: 0; font-size: 15px; }
+.typo s { color: var(--red); }
+
+@media (max-width: 380px) {
+  .slot { width: 21px; height: 30px; font-size: 17px; }
+}
 
 @media (min-width: 600px) {
   .app { padding-top: 32px; }
