@@ -1308,7 +1308,21 @@ function OfflineBox() {
       return null;
     }
   });
-  const active = typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller;
+  // Ist der Offline-Speicher aktiv? (iPhone meldet "controller" nicht immer zuverlässig,
+  // deshalb zusätzlich nach einer aktiven Registrierung fragen)
+  const [active, setActive] = useState(
+    () => typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller
+  );
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    sw.getRegistration()
+      .then((reg) => reg?.active && setActive(true))
+      .catch(() => null);
+    const onChange = () => setActive(true);
+    sw.addEventListener('controllerchange', onChange);
+    return () => sw.removeEventListener('controllerchange', onChange);
+  }, []);
 
   const download = async () => {
     const urls = [GEO_URL, ...countries.map((c) => c.flag)];
